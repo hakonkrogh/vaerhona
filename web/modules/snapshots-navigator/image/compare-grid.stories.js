@@ -1,3 +1,5 @@
+import { rememberLoadedPhoto } from 'core/page-transition';
+
 import CompareGrid, { YearTile } from './compare-grid';
 
 // Compare mode on a place page: the photo on screen and the same time in
@@ -112,6 +114,33 @@ export const Tile = tile({
 export const TileFromAnotherDay = tile({
   found: { snapshot: earlier[2], time: asked },
 });
+
+// A photo from a newer camera, 16:9. The tile is 4:3.
+const widePhoto = photo('wide-16x9');
+
+/**
+ * A wide photo that has loaded before, so its loaded copy is behind it. The
+ * copy must not show above and below the photo.
+ */
+export const TileWithWidePhoto = {
+  ...tile({
+    found: {
+      snapshot: {
+        ...earlier[0],
+        date: '2023-11-20T14:00:00.000Z',
+        image: widePhoto,
+      },
+      time: asked,
+    },
+  }),
+  beforeEach: () => {
+    rememberLoadedPhoto(widePhoto, {
+      currentSrc: widePhoto,
+      naturalWidth: 1280,
+      naturalHeight: 720,
+    });
+  },
+};
 
 /** No snapshot within two weeks of the time. */
 export const TileWithNoPhoto = tile({ found: null });

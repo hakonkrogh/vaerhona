@@ -54,11 +54,8 @@ const SnapshotImage = ({
       {...rest}
       className={className ? `${styles.image} ${className}` : styles.image}
       style={
-        loaded && {
-          backgroundImage: `url("${loaded.src}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }
+        // Its size and position are in the CSS, next to object-fit.
+        loaded && { backgroundImage: `url("${loaded.src}")` }
       }
       onLoad={(event) => {
         rememberLoadedPhoto(image, event.currentTarget);

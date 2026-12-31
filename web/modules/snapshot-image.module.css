@@ -1,5 +1,11 @@
 .image {
   object-fit: contain;
+  /* The loaded copy behind the photo (see snapshot-image.js). It must fit the
+     box the same way as the photo, or it shows around it. A rule that changes
+     object-fit must change background-size too. */
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
   width: 100%;
   height: auto;
 }
