@@ -32,6 +32,15 @@ export function shutdown() {
 
 export function firmwareUpdate() {
   console.log("FIRWARE UPDATE");
+  if (process.env.VAERHONA_ROOT) {
+    // The updater stops this app, and this command with it, when there is a new
+    // version. When there is none, the box restarts, since the setup page waits
+    // until the box disconnects.
+    runInBackground(
+      "sudo /bin/systemctl start vaerhona-updater.service; sudo /bin/systemctl reboot"
+    );
+    return;
+  }
   runInBackground(
     "git fetch origin && git reset --hard origin/main && npm install && sudo /bin/systemctl reboot"
   );

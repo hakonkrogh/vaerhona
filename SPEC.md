@@ -54,11 +54,12 @@ The main question the site answers is: **what does it look like there now?**
 
 | ID | Rule | Source |
 |---|---|---|
-| B1 | Boxes cannot be updated remotely, so `/api/graphql` must keep working for old box code. This includes both the `addSnapshot` and `snapshots.add` mutations. | Docs |
+| B1 | `/api/graphql` must keep working for old box code. Boxes without the updater (see B6) cannot be updated remotely, and a box that is offline or has failed an update stays on old code. This includes both the `addSnapshot` and `snapshots.add` mutations. | Docs |
 | B2 | A place's `lastSnapshot` moves only after the upload's photo is stored. See known gap 10 for uploads with no photo. | Code |
 | B3 | A box that is not paired to a place uploads to the place named `test`. | Code |
 | B4 | Weather from yr.no (the Norwegian weather service) is fetched at upload and stored with the snapshot. It is not fetched when someone views the page. | Code |
 | B5 | A temperature outside -50 to 50 °C is replaced with the yr.no temperature when one is available. | Code |
+| B6 | A box with the updater gets new code by itself, from a version that someone has released. It goes back to the old code by itself if the app does not run, or if Bluetooth or uploads worked before and no longer do. See `device/README.md`. | Owner (remote updates), Code (the checks) |
 
 ### Place page
 
@@ -213,3 +214,4 @@ Measured from Norway against production, from 2026-11-09 17:16 UTC to 2026-11-10
 - **2027-01-02: A box that cannot take a photo sends nothing.** Before, it sent its last photo again. The server dates a snapshot when it arrives, so the old photo was shown as the weather right now, which breaks F1. The sensor values from that hour are lost too, since a snapshot with no photo would become the latest with a broken photo (known gap 10). Applies to boxes with box code from this date.
 - **2027-01-02: The box no longer updates its operating system from `/setup`.** `apt` waited for an answer that never came, so the update never ran. Making it run is risky: the daily reboot could stop it half way, and then the box may not start again.
 - **2027-01-02: The live camera on `/setup` has its own Bluetooth characteristic (`34ce`), and the browser asks for each frame.** The characteristic that was there (`34cd`) sends one JSON message per second and cannot split a long one. Frames are 320 x 240 JPEGs from the camera's video command, split into messages that fit the connection. The box sends the newest frame it has each time the browser asks, so old frames never pile up on a slow link. The Bluetooth library cannot do this on its own, since it does not tell when a message has been delivered. The expected speed is about one frame per second. That is an estimate, not measured on a box. Bluetooth has no login (see `device/bluetooth.js`), so anyone within range of a box can watch its live view, as they could already change its wifi. The bytes are described in `device/camera-protocol.js`.
+- **2027-01-02: Boxes update themselves from a branch on GitHub.** Before, an update needed someone at the box with Bluetooth, replaced the running code with the newest `main`, and had no way back. Now a box checks every hour, installs the new version next to the old one, and keeps it only if it works (B6). Each version is first released to test boxes. systemd runs the app and not PM2, so the same step that starts the app can count failed starts and go back. Anyone who can push to this repo can change the code on every box, as before. Not done: the website does not show which version a box runs, so a box that went back is seen only in its own log.

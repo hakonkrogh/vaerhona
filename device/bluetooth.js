@@ -5,6 +5,7 @@ import { getSensorValues } from "./sensors.js";
 import { captureAndUpload } from "./logger.js";
 import { cameraCharacteristic, stopLiveCamera } from "./camera-stream.js";
 import { regenerateBoxId } from "./boxid.js";
+import { getInstalledCommit, reportHealth } from "./health.js";
 import {
   reboot,
   shutdown,
@@ -41,6 +42,10 @@ async function checkOnlineStatus() {
 // still gets the real version once git has been queried.
 let firmwareVersionPromise;
 function getFirmwareVersion() {
+  const commit = getInstalledCommit();
+  if (commit) {
+    return commit.slice(0, 7);
+  }
   if (!firmwareVersionPromise) {
     // Last commit that changed this folder, so web-only commits in the monorepo
     // don't change the reported version.
@@ -86,6 +91,7 @@ export function bleInit() {
     }
 
     console.log("Advertising start success");
+    reportHealth({ bluetooth: true });
     bleno.setServices([
       // Define a new service
       new bleno.PrimaryService({

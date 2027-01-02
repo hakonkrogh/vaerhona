@@ -1,0 +1,25 @@
+[Unit]
+Description=Vaerhona weather box
+After=network.target bluetooth.target
+# Never give up. The updater goes back to the old version if a new one keeps
+# stopping.
+StartLimitIntervalSec=0
+
+[Service]
+User=@USER@
+WorkingDirectory=/opt/vaerhona/current
+Environment=PATH=@PATH@
+Environment=VAERHONA_ROOT=/opt/vaerhona
+# "-" means that the app starts also when this fails.
+ExecStartPre=-@NODE@ /opt/vaerhona/updater/updater.js before-start
+ExecStart=@NODE@ app.js
+# bleno disconnects from the phone or computer on this signal.
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=always
+RestartSec=10
+# What bleno needs to use Bluetooth without being root.
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+
+[Install]
+WantedBy=multi-user.target

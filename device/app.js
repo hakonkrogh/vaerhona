@@ -3,6 +3,7 @@ dotenv.config();
 
 import { host, captureAndUpload } from "./logger.js";
 import { bleInit } from "./bluetooth.js";
+import { reportHealth } from "./health.js";
 import { regenerateBoxId } from "./boxid.js";
 import { initSensors } from "./sensors.js";
 import { reboot, runInBackground, sleep } from "./utils.js";
@@ -23,6 +24,7 @@ async function boot() {
   }
 
   console.log("Starting app...");
+  reportHealth({});
 
   initSensors();
   captureAndUpload();
@@ -38,9 +40,6 @@ async function boot() {
 
   // Ping the server every minute to keep wifi alive
   setInterval(() => runInBackground(`ping ${host} -c 1`, true), 60_000);
-
-  // Do a firmware update every 3 months-ish
-  // setTimeout(firmwareUpdate, 1_000 * 60 * 60 * 24 * 30 * 3);
 }
 
 boot();

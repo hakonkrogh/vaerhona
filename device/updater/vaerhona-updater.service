@@ -1,0 +1,14 @@
+[Unit]
+Description=Update of the Vaerhona box code
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=/opt/vaerhona
+Environment=PATH=@PATH@
+Environment=VAERHONA_ROOT=/opt/vaerhona
+ExecStart=@NODE@ /opt/vaerhona/updater/updater.js update
+# It has its own time limits. Installing packages can take over an hour.
+TimeoutStartSec=infinity
+# The app and its camera go first.
+Nice=10
