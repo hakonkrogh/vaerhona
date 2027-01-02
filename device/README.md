@@ -26,15 +26,28 @@ If a box has been updated and the page still does not show the live camera,
 disable and enable Bluetooth on the phone or computer. It may remember the old
 list of what the box can do.
 
-## SD card Image
+## SD card image
 
-https://blog.jaimyn.dev/the-fastest-way-to-clone-sd-card-macos/
+The image is a raw copy of a working card. It is not in git: keep it at
+`~/vaerhona.dmg`, or pass another path. Flashing works on macOS only
+and needs Node 22 or newer. From the root of the repo:
 
-- brew install coreutils
-- diskutil list
-- sudo gdd if=/dev/r<disk> of=vaerhona.dmg status=progress bs=16M
-- sudo diskutil unmountDisk /dev/<disk>
-- sudo gdd of=/dev/r<disk> if=vaerhona.dmg status=progress bs=16M
+```
+tools/flash-sd.mjs                     # uses ~/vaerhona.dmg
+tools/flash-sd.mjs path/to/image.dmg   # another path
+tools/flash-sd.mjs --dry-run           # check the image and card, write nothing
+tools/flash-sd.mjs --help
+```
+
+It lists the cards it finds, asks before it erases one, writes the image, reads
+it back to check it, and ejects the card. Test it with
+`node --test tools/flash-sd.test.mjs`.
+
+To make a new image from a card, find the card with `diskutil list` and run:
+
+```
+sudo dd if=/dev/r<disk> of=vaerhona.dmg bs=16m status=progress
+```
 
 ## Node install
 
