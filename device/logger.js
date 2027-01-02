@@ -4,6 +4,7 @@ import fs from "fs";
 import { reboot, takePicture, sleep } from "./utils.js";
 import { getSensorValues } from "./sensors.js";
 import { withCameraFree } from "./camera-stream.js";
+import { reportHealth } from "./health.js";
 
 export const host = "xn--vrhna-sra2k.no";
 
@@ -64,6 +65,7 @@ async function upload() {
     imageBase64 = fs.readFileSync(SNAPSHOT_PATH, { encoding: "base64" });
   } catch (err) {
     console.log("Could not take a picture, skipping this cycle", err);
+    reportHealth({ snapshot: false });
     return;
   }
 
@@ -116,6 +118,7 @@ async function upload() {
       }
 
       console.log(`Snapshot sent (boxId ${process.env.BOX_ID})`);
+      reportHealth({ snapshot: true });
       return;
     } catch (e) {
       console.log(`logger error ⛔️ (attempt ${attempt}/${MAX_ATTEMPTS})`);
@@ -129,4 +132,5 @@ async function upload() {
   }
 
   console.log("Giving up on this snapshot; will retry next cycle");
+  reportHealth({ snapshot: false });
 }

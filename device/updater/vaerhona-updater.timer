@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly check for new Vaerhona box code
+
+[Timer]
+# Late enough for the app to have sent its first snapshot after a start.
+OnBootSec=10min
+OnUnitInactiveSec=1h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
