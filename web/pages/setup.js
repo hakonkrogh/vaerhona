@@ -21,6 +21,8 @@ import '@mantine/core/styles/Group.css';
 import '@mantine/core/styles/Input.css';
 
 import { Temperature, Humidity } from 'ui';
+import { getWifiError } from 'core/wifi';
+import { BoxActions } from 'modules/setup/box-actions';
 import styles from 'modules/setup.module.css';
 
 const primaryServiceUuid = '601202ac-16d1-4f74-819d-85788a5ad77a';
@@ -113,16 +115,10 @@ export default function Setup() {
 
     setIsConnected(true);
 
-    send({
-      action: 'get-online',
-    });
-
     device.ongattserverdisconnected = onDisconnected;
   }
 
-  function send(message) {
-    firstCharacteristic.writeValue(txtE.encode(JSON.stringify(message)));
-
+  async function send(message) {
     let msg = '';
     let willRebootOrShutdown = false;
     switch (message.action) {
@@ -133,11 +129,6 @@ export default function Setup() {
       }
       case 'take-snapshot': {
         msg = 'Tar et bilde. Vennligst vent...';
-        break;
-      }
-      case 'os-update': {
-        msg = 'Oppdaterer OS. Dette kan ta flere minutter. Vennligst vent...';
-        willRebootOrShutdown = true;
         break;
       }
       case 'firmware-update': {
@@ -165,6 +156,20 @@ export default function Setup() {
         setTimeout(() => setBlockingMessage(null), 5000);
       }
     }
+
+    try {
+      await firstCharacteristic.writeValue(
+        txtE.encode(JSON.stringify(message))
+      );
+    } catch (error) {
+      console.log(error);
+      // A box that restarts can drop the connection before it answers.
+      // onDisconnected tells the user about that.
+      if (device?.gatt.connected) {
+        setBlockingMessage(null);
+        alert('Det gikk ikke. Prøv igjen.');
+      }
+    }
   }
 
   function onWifiSettingsUpdateSubmit(e) {
@@ -180,7 +185,18 @@ export default function Setup() {
       newSettings[indx][wKey] = vals[key];
     }
 
-    const valToSend = supportsMultipleWifi ? newSettings : newSettings[0];
+    // The fields of a removed network are disabled, so the form leaves them out
+    // and newSettings has a hole there. filter() skips holes.
+    const networks = newSettings.filter(Boolean);
+    const error = networks.length
+      ? networks.map(getWifiError).find(Boolean)
+      : 'Legg til minst ett nettverk.';
+    if (error) {
+      alert(error);
+      return;
+    }
+
+    const valToSend = supportsMultipleWifi ? networks : networks[0];
 
     send({
       action: 'set-wifi',
@@ -189,10 +205,9 @@ export default function Setup() {
   }
 
   function removeWifi(index) {
-    setWifiSettings((s) => {
-      s[index].deleted = true;
-      return s;
-    });
+    setWifiSettings((s) =>
+      s.map((w, i) => (i === index ? { ...w, deleted: true } : w))
+    );
   }
 
   function addWifi() {
@@ -230,66 +245,10 @@ export default function Setup() {
           </div>
         ) : (
           <div>
-            <Group justify="space-between" gap="sm" style={{ margin: '8px 0' }}>
-              <Button onClick={() => send({ action: 'take-snapshot' })}>
-                Ta bilde
-              </Button>
-              <div>
-                <Group justify="space-between" gap="md">
-                  <Button
-                    size="xs"
-                    variant="light"
-                    type="button"
-                    onClick={() => device.gatt.disconnect()}
-                  >
-                    Koble fra
-                  </Button>
-
-                  <Button
-                    size="xs"
-                    variant="light"
-                    onClick={() => {
-                      const id = prompt('Skriv inn box-id (tom for auto)');
-                      send({ action: 'regenerate-boxid', id });
-                    }}
-                  >
-                    Lag ny box-id
-                  </Button>
-
-                  <Button
-                    size="xs"
-                    variant="light"
-                    onClick={() => send({ action: 'firmware-update' })}
-                  >
-                    Oppdater fastvare
-                  </Button>
-
-                  <Button
-                    size="xs"
-                    variant="light"
-                    onClick={() => send({ action: 'os-update' })}
-                  >
-                    Oppdater OS
-                  </Button>
-
-                  <Button
-                    size="xs"
-                    variant="light"
-                    onClick={() => send({ action: 'reboot' })}
-                  >
-                    Start på nytt
-                  </Button>
-
-                  <Button
-                    size="xs"
-                    variant="light"
-                    onClick={() => send({ action: 'shutdown' })}
-                  >
-                    Skru av
-                  </Button>
-                </Group>
-              </div>
-            </Group>
+            <BoxActions
+              send={send}
+              onDisconnect={() => device.gatt.disconnect()}
+            />
             <Divider />
             <Group
               justify="center"
@@ -331,6 +290,7 @@ export default function Setup() {
                         <Input
                           name={`${index}:::::ssid`}
                           defaultValue={w.ssid}
+                          disabled={w.deleted}
                         />
                       </Input.Wrapper>
                       <Input.Wrapper
@@ -338,9 +298,14 @@ export default function Setup() {
                         label="Passordet for wifi"
                         style={{ marginBottom: 16 }}
                       >
-                        <Input name={`${index}:::::psk`} defaultValue={w.psk} />
+                        <Input
+                          name={`${index}:::::psk`}
+                          defaultValue={w.psk}
+                          disabled={w.deleted}
+                        />
                       </Input.Wrapper>
                       {supportsMultipleWifi &&
+                        !w.deleted &&
                         wifiSettings.filter((s) => !s.deleted).length > 1 && (
                           <button
                             type="button"
