@@ -32,7 +32,7 @@ const messageCharacteristicUuid = '000034cd-0000-1000-8000-00805f9b34fb';
 const txtD = new TextDecoder('utf-8');
 const txtE = new TextEncoder('utf-8');
 
-let device, server, service, messageCharacteristic, enqueue;
+let device, server, service, firstCharacteristic, enqueue;
 
 export default function Setup() {
   const [isConnected, setIsConnected] = useState(false);
@@ -61,7 +61,7 @@ export default function Setup() {
     device = null;
     server = null;
     service = null;
-    messageCharacteristic = null;
+    firstCharacteristic = null;
     setLiveCamera(null);
     setIsConnected(false);
     setChangeWifi(false);
@@ -83,14 +83,13 @@ export default function Setup() {
 
     const characteristics = await service.getCharacteristics();
     const find = (uuid) => characteristics.find((c) => c.uuid === uuid);
-    messageCharacteristic =
-      find(messageCharacteristicUuid) ?? characteristics[0];
+    firstCharacteristic = find(messageCharacteristicUuid) ?? characteristics[0];
     const cameraCharacteristic = find(CAMERA_CHARACTERISTIC_UUID);
     enqueue = createGattQueue();
-    await messageCharacteristic.startNotifications();
+    await firstCharacteristic.startNotifications();
 
     // Listen for changes in value
-    messageCharacteristic.oncharacteristicvaluechanged = function onChange(e) {
+    firstCharacteristic.oncharacteristicvaluechanged = function onChange(e) {
       try {
         const value = JSON.parse(txtD.decode(e.target.value));
         switch (value.action) {
@@ -138,7 +137,7 @@ export default function Setup() {
 
   function send(message) {
     enqueue(() =>
-      messageCharacteristic.writeValue(txtE.encode(JSON.stringify(message)))
+      firstCharacteristic.writeValue(txtE.encode(JSON.stringify(message)))
     );
 
     let msg = '';
