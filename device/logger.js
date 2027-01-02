@@ -4,6 +4,12 @@ import fs from "fs";
 import { reboot, takePicture, sleep } from "./utils.js";
 import { getSensorValues } from "./sensors.js";
 import { withCameraFree } from "./camera-stream.js";
+import {
+  collectDiagnostics,
+  getEvents,
+  markReported,
+  recordFailure,
+} from "./diagnostics.js";
 
 export const host = "xn--vrhna-sra2k.no";
 
@@ -11,9 +17,10 @@ const SLEEP_WON = Symbol("sleep-won");
 const SNAPSHOT_PATH = "./snapshot.jpg";
 const MAX_ATTEMPTS = 3;
 const UPLOAD_TIMEOUT_MS = 60_000 * 2;
-// Longer than the camera (two commands of 45 seconds) and all upload attempts
-// can take together, so a slow or hung server never reboots the box. The upload
-// time limit applies twice per attempt: to the answer, and to reading its body.
+// Longer than the camera (two commands of 45 seconds), the diagnostics (30
+// seconds) and all upload attempts can take together, so a slow or hung server
+// never reboots the box. The upload time limit applies twice per attempt: to
+// the answer, and to reading its body.
 const WATCHDOG_MS = 60_000 * 15;
 
 let running;
@@ -64,8 +71,11 @@ async function upload() {
     imageBase64 = fs.readFileSync(SNAPSHOT_PATH, { encoding: "base64" });
   } catch (err) {
     console.log("Could not take a picture, skipping this cycle", err);
+    recordFailure("cameraFailures", err);
     return;
   }
+
+  let diagnostics = await collectDiagnostics();
 
   function send() {
     return fetch(`https://${host}/api/graphql`, {
@@ -89,6 +99,9 @@ async function upload() {
             boxId: process.env.BOX_ID,
             image: imageBase64,
             ...getSensorValues(),
+            ...(diagnostics && {
+              diagnostics: { ...diagnostics, sinceLastReport: getEvents() },
+            }),
           },
         },
       }),
@@ -96,8 +109,10 @@ async function upload() {
   }
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let hasAnswer = false;
     try {
       const response = await send();
+      hasAnswer = true;
 
       if (!response.ok) {
         throw new Error(`Snapshot FAILED (HTTP ${response.status})`);
@@ -115,11 +130,21 @@ async function upload() {
         throw new Error("Snapshot FAILED (not stored by the server)");
       }
 
+      if (diagnostics) {
+        markReported();
+      }
       console.log(`Snapshot sent (boxId ${process.env.BOX_ID})`);
       return;
     } catch (e) {
       console.log(`logger error ⛔️ (attempt ${attempt}/${MAX_ATTEMPTS})`);
       console.log(e);
+      recordFailure("uploadFailures", e);
+
+      // The server may be refusing the diagnostics, for example if it runs
+      // older code that does not know them. They must never cost a snapshot.
+      if (hasAnswer) {
+        diagnostics = null;
+      }
 
       if (attempt < MAX_ATTEMPTS) {
         // Exponential backoff: 1s, then 2s.

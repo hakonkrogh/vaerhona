@@ -5,12 +5,8 @@ import { getSensorValues } from "./sensors.js";
 import { captureAndUpload } from "./logger.js";
 import { cameraCharacteristic, stopLiveCamera } from "./camera-stream.js";
 import { regenerateBoxId } from "./boxid.js";
-import {
-  reboot,
-  shutdown,
-  firmwareUpdate,
-  bashCmd,
-} from "./utils.js";
+import { getFirmwareVersion } from "./diagnostics.js";
+import { reboot, shutdown, firmwareUpdate } from "./utils.js";
 import { wifiSettings } from "./wifi.js";
 
 // NOTE: trust model — this BLE control surface is intentionally
@@ -35,21 +31,6 @@ async function checkOnlineStatus() {
   } catch (e) {
     return false;
   }
-}
-
-// Resolved lazily and cached, so a client subscribing during early boot
-// still gets the real version once git has been queried.
-let firmwareVersionPromise;
-function getFirmwareVersion() {
-  if (!firmwareVersionPromise) {
-    // Last commit that changed this folder, so web-only commits in the monorepo
-    // don't change the reported version.
-    firmwareVersionPromise = bashCmd("git log -1 --format=%h -- .").catch((e) => {
-      console.log(e);
-      return "n/a";
-    });
-  }
-  return firmwareVersionPromise;
 }
 
 const uuid = "601202ac-16d1-4f74-819d-85788a5ad77a";

@@ -86,6 +86,10 @@ export const resolvers = {
       return getWindDirectionCompass(yrWeather.windFromDirection);
     },
   },
+  JSON: new GraphQLScalarType({
+    name: 'JSON',
+    description: 'Any JSON value',
+  }),
   Date: new GraphQLScalarType({
     name: 'Date',
     description: 'Date (custom scalar type)',

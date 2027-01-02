@@ -26,6 +26,52 @@ If a box has been updated and the page still does not show the live camera,
 disable and enable Bluetooth on the phone or computer. It may remember the old
 list of what the box can do.
 
+## Disk space
+
+Boxes often have an 8 GB SD card. Before every snapshot, `housekeeping.js` keeps
+it from filling up:
+
+- A PM2 log over 5 MB is cut down to its last 1 MB.
+- The system journal is cut down to about 50 MB.
+- Any other file in `/var/log` over 20 MB is emptied.
+- With less than 1 GB free, the apt and npm caches are deleted too, once per
+  start of the app.
+
+The system parts need `sudo` with no password. Without it, only the PM2 logs and
+the npm cache are handled, and `diagnostics.disk` shows how it goes.
+
+Do not log something that happens every second or minute. Count it in
+`diagnostics.js` instead.
+
+## Diagnostics
+
+Each snapshot has a `diagnostics` field that tells how the box is doing
+(`diagnostics.js`). It is stored with the snapshot in MongoDB. The public API
+does not return it. A value the box can't give is left out.
+
+| Group | What it has |
+|---|---|
+| `app` | Code version, Node version, seconds since start, memory use |
+| `system` | Pi model, kernel, the box's clock, seconds since boot, load, CPU temperature, memory, swap |
+| `disk` | Size, free space, used percent, used inodes, `readOnly` (a failing card), `cardMb` (the whole card, much larger than `totalMb` if the file system was never expanded), MB written since boot, log sizes |
+| `power` | Too low voltage or slowed down, now and since boot |
+| `wifi` | Signal in dBm and quality |
+| `sensor` | Readings and failed ones since start, seconds since the last good one (`null` if none) |
+| `sinceLastReport` | Pings and failed ones (one per minute), failed photos and uploads, the last error |
+
+A box that can't take a photo sends nothing, so its failures come with the next
+snapshot that works. They are kept in memory only, so the daily reboot clears them.
+
+To see the latest for each place, in `mongosh`:
+
+```
+db.snapshots.aggregate([
+  { $match: { dateAdded: { $gt: new Date(Date.now() - 864e5) } } },
+  { $sort: { dateAdded: -1 } },
+  { $group: { _id: "$placeCuid", date: { $first: "$dateAdded" }, diagnostics: { $first: "$diagnostics" } } }
+])
+```
+
 ## SD card Image
 
 https://blog.jaimyn.dev/the-fastest-way-to-clone-sd-card-macos/
