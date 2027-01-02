@@ -39,6 +39,9 @@ export const snapshotSchema = new Schema({
   pressure: { type: 'Number', required: false },
   dateAdded: { type: 'Date', default: Date.now, required: true },
   yrWeather: { type: yrWeatherSchema, required: false },
+  // How the box was doing, see device/README.md. Cleaned by
+  // services/diagnostics.js. The API does not return it.
+  diagnostics: { type: Schema.Types.Mixed, required: false },
 });
 
 // Serves every snapshot list query, in both directions. Create it with

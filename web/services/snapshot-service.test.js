@@ -84,6 +84,32 @@ describe.each(uploads)('%s', (_, upload) => {
   });
 });
 
+describe('diagnostics', () => {
+  const body = { boxId: 'box', image: 'photo', temperature: 4, humidity: 80 };
+
+  beforeEach(() => {
+    saveImageFromSnapshot.mockResolvedValue();
+  });
+
+  it('stores them with the snapshot', async () => {
+    const diagnostics = { disk: { freeMb: 4200 } };
+
+    const saved = await addSnapshot({ ...body, diagnostics });
+
+    expect(saved.diagnostics).toEqual(diagnostics);
+  });
+
+  it.each([[undefined], ['not an object']])(
+    'stores the snapshot without them for %j',
+    async (diagnostics) => {
+      const saved = await addSnapshot({ ...body, diagnostics });
+
+      expect(saved).not.toHaveProperty('diagnostics');
+      expect(saved.humidity).toBe('80.00');
+    }
+  );
+});
+
 describe('getSnapshots', () => {
   let query;
 

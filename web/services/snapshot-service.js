@@ -7,6 +7,7 @@ import {
 } from '../core/readings';
 
 import { snapshotModel, snapshotPlaceModel } from './mongo/models';
+import { cleanDiagnostics } from './diagnostics';
 import { normalizeAndEnrichSnapshot } from './utils';
 import { saveImageFromSnapshot } from './aws/s3';
 import { publishLatestSnapshot } from './latest-snapshot';
@@ -59,7 +60,13 @@ export async function getSnapshots({ limit = 10, place, from, to }) {
     .sort(byDateAscending);
 }
 
-export async function addSnapshot({ boxId, image, ...snapshotBody }) {
+export async function addSnapshot({
+  boxId,
+  image,
+  diagnostics: rawDiagnostics,
+  ...snapshotBody
+}) {
+  const diagnostics = cleanDiagnostics(rawDiagnostics);
   const boxIdTrimmed = boxId.trim().replace(/\/n/g, '');
 
   // Get place
@@ -137,6 +144,7 @@ export async function addSnapshot({ boxId, image, ...snapshotBody }) {
     humidity: snapshotBody.humidity.toFixed(2),
     ...(isTestPlace && { boxId }),
     ...(yrWeather && { yrWeather }),
+    ...(diagnostics && { diagnostics }),
   });
 
   const saveResponse = await snapshot.save();

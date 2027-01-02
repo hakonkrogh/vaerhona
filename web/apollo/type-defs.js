@@ -1,6 +1,7 @@
 // The "/* GraphQL */" comment is only a hint for editors and Prettier.
 export const typeDefs = /* GraphQL */ `
   scalar Date
+  scalar JSON
 
   type Place {
     cuid: String
@@ -66,6 +67,8 @@ export const typeDefs = /* GraphQL */ `
     humidity: Float!
     pressure: Float
     image: String
+    # How the box is doing. Not typed, so that new box code can send more.
+    diagnostics: JSON
   }
 
   type Mutation {
