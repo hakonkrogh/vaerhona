@@ -23,14 +23,18 @@ import '@mantine/core/styles/Input.css';
 import { Temperature, Humidity } from 'ui';
 import { getWifiError } from 'core/wifi';
 import { BoxActions } from 'modules/setup/box-actions';
+import { createGattQueue } from 'modules/live-camera/gatt-queue';
+import { LiveCamera } from 'modules/live-camera/live-camera';
+import { CAMERA_CHARACTERISTIC_UUID } from 'modules/live-camera/protocol';
 import styles from 'modules/setup.module.css';
 
 const primaryServiceUuid = '601202ac-16d1-4f74-819d-85788a5ad77a';
+const messageCharacteristicUuid = '000034cd-0000-1000-8000-00805f9b34fb';
 
 const txtD = new TextDecoder('utf-8');
 const txtE = new TextEncoder('utf-8');
 
-let device, server, service, firstCharacteristic;
+let device, server, service, firstCharacteristic, enqueue;
 
 export default function Setup() {
   const [isConnected, setIsConnected] = useState(false);
@@ -43,6 +47,8 @@ export default function Setup() {
   const [boxId, setBoxId] = useState(null);
   const [blockingMessage, setBlockingMessage] = useState(false);
   const [changeWifi, setChangeWifi] = useState(false);
+  // Null for a box with older code, which has no live camera.
+  const [liveCamera, setLiveCamera] = useState(null);
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
@@ -58,6 +64,7 @@ export default function Setup() {
     server = null;
     service = null;
     firstCharacteristic = null;
+    setLiveCamera(null);
     setIsConnected(false);
     setChangeWifi(false);
     setBlockingMessage(false);
@@ -77,7 +84,10 @@ export default function Setup() {
     console.log({ service });
 
     const characteristics = await service.getCharacteristics();
-    firstCharacteristic = characteristics[0];
+    const find = (uuid) => characteristics.find((c) => c.uuid === uuid);
+    firstCharacteristic = find(messageCharacteristicUuid) ?? characteristics[0];
+    const cameraCharacteristic = find(CAMERA_CHARACTERISTIC_UUID);
+    enqueue = createGattQueue();
     await firstCharacteristic.startNotifications();
 
     // Listen for changes in value
@@ -113,6 +123,11 @@ export default function Setup() {
       }
     };
 
+    setLiveCamera(
+      cameraCharacteristic
+        ? { characteristic: cameraCharacteristic, enqueue }
+        : null
+    );
     setIsConnected(true);
 
     device.ongattserverdisconnected = onDisconnected;
@@ -158,8 +173,8 @@ export default function Setup() {
     }
 
     try {
-      await firstCharacteristic.writeValue(
-        txtE.encode(JSON.stringify(message))
+      await enqueue(() =>
+        firstCharacteristic.writeValue(txtE.encode(JSON.stringify(message)))
       );
     } catch (error) {
       console.log(error);
@@ -260,6 +275,12 @@ export default function Setup() {
               <Humidity {...sensorValues} />
             </Group>
             <Divider />
+            {liveCamera && (
+              <>
+                <LiveCamera {...liveCamera} />
+                <Divider />
+              </>
+            )}
             <Group style={{ padding: '16px 0' }}>
               {!changeWifi ? (
                 <>

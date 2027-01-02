@@ -12,6 +12,20 @@ and the firmware update all use the folder the app is started from.
 Boxes set up before the monorepo still track the archived `vaerhona-server` repo.
 They do not get changes made here.
 
+## Live camera
+
+`/setup` on the website can show what the camera sees, over Bluetooth
+(`camera-stream.js`). It needs one of `rpicam-vid`, `libcamera-vid` or
+`raspivid`, which come with the same packages as the photo commands. The first
+one that gives a picture is used.
+
+Only one process can use the camera, so anything new that uses it must run
+inside `withCameraFree()`.
+
+If a box has been updated and the page still does not show the live camera,
+disable and enable Bluetooth on the phone or computer. It may remember the old
+list of what the box can do.
+
 ## SD card Image
 
 https://blog.jaimyn.dev/the-fastest-way-to-clone-sd-card-macos/

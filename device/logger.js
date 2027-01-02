@@ -3,6 +3,7 @@ import fs from "fs";
 
 import { reboot, takePicture, sleep } from "./utils.js";
 import { getSensorValues } from "./sensors.js";
+import { withCameraFree } from "./camera-stream.js";
 
 export const host = "xn--vrhna-sra2k.no";
 
@@ -32,7 +33,7 @@ export async function captureAndUpload() {
 
 async function upload() {
   try {
-    await takePicture();
+    await withCameraFree(takePicture);
   } catch (err) {
     console.log("Could not take picture, continuing with old...");
   }
