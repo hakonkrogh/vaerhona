@@ -3,6 +3,7 @@ import fs from "fs";
 
 import { reboot, takePicture, sleep } from "./utils.js";
 import { getSensorValues } from "./sensors.js";
+import { withCameraFree } from "./camera-stream.js";
 
 export const host = "xn--vrhna-sra2k.no";
 
@@ -59,7 +60,7 @@ async function upload() {
     // The server dates a snapshot when it arrives, so an old photo would show
     // up as the weather right now. Without a new photo, nothing is sent.
     fs.rmSync(SNAPSHOT_PATH, { force: true });
-    await takePicture();
+    await withCameraFree(takePicture);
     imageBase64 = fs.readFileSync(SNAPSHOT_PATH, { encoding: "base64" });
   } catch (err) {
     console.log("Could not take a picture, skipping this cycle", err);

@@ -3,6 +3,7 @@ import fetch from "node-fetch";
 
 import { getSensorValues } from "./sensors.js";
 import { captureAndUpload } from "./logger.js";
+import { cameraCharacteristic, stopLiveCamera } from "./camera-stream.js";
 import { regenerateBoxId } from "./boxid.js";
 import {
   reboot,
@@ -15,10 +16,10 @@ import { wifiSettings } from "./wifi.js";
 // NOTE: trust model — this BLE control surface is intentionally
 // UNAUTHENTICATED. The box is provisioned in a physically trusted setup
 // phase, and short-range BLE proximity is treated as the trust boundary.
-// Anyone able to connect can set wifi, reboot, and trigger firmware
-// updates. This is a known, accepted tradeoff for this device (see also the
-// world-writable wifi config in wifi.js). Do not expose this service beyond
-// short-range provisioning use.
+// Anyone able to connect can set wifi, reboot, trigger firmware updates, and
+// watch the live camera (see camera-stream.js). This is a known, accepted
+// tradeoff for this device (see also the world-writable wifi config in
+// wifi.js). Do not expose this service beyond short-range provisioning use.
 
 // Single-client provisioning queue: only one BLE client is expected to be
 // connected at a time, so this is shared process-wide.
@@ -74,6 +75,7 @@ export function bleInit() {
   // Notify the console that we have disconnected from a client
   bleno.on("disconnect", function (clientAddress) {
     console.log("Disconnected from address: " + clientAddress);
+    stopLiveCamera();
   });
 
   // When we begin advertising, create a new service and characteristic
@@ -230,6 +232,9 @@ export function bleInit() {
               }
             },
           }),
+          // Keep this after 34cd: older versions of the web page use the
+          // first characteristic they find.
+          new bleno.Characteristic(cameraCharacteristic),
         ],
       }),
     ]);

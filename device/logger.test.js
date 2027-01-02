@@ -4,11 +4,15 @@ import path from "path";
 import fetch from "node-fetch";
 
 import { captureAndUpload } from "./logger.js";
+import { withCameraFree } from "./camera-stream.js";
 import { reboot, takePicture } from "./utils.js";
 
 jest.mock("node-fetch", () => jest.fn());
 jest.mock("./sensors.js", () => ({
   getSensorValues: () => ({ temperature: 1, humidity: 2 }),
+}));
+jest.mock("./camera-stream.js", () => ({
+  withCameraFree: jest.fn((fn) => fn()),
 }));
 jest.mock("./utils.js", () => ({
   reboot: jest.fn(),
@@ -85,4 +89,13 @@ test("runs one capture at a time", async () => {
 
   await captureAndUpload();
   expect(takePicture).toHaveBeenCalledTimes(2);
+});
+
+test("takes the photo with the live camera paused", async () => {
+  withCameraFree.mockImplementationOnce(async () => {});
+
+  await captureAndUpload();
+
+  expect(withCameraFree).toHaveBeenCalledWith(takePicture);
+  expect(takePicture).not.toHaveBeenCalled();
 });
