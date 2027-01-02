@@ -81,7 +81,7 @@ The main question the site answers is: **what does it look like there now?**
 | ID | Rule | Source |
 |---|---|---|
 | S1 | The front page lists up to 10 public places that have a snapshot from the last 364 days, each with its latest photo and time. A place with only older snapshots is left off, but its page still works by URL. | Owner |
-| S2 | `/setup` connects to a box over Bluetooth to set wifi, read the sensors, take a photo, change box id, update, reboot and shut down. | Code |
+| S2 | `/setup` connects to a box over Bluetooth to set wifi, read the sensors, take a photo, change box id, update the box code, reboot and shut down. It does not send wifi networks that would make a box lose its wifi, such as one with a password under 8 characters or none. Updating the operating system is not offered, since the command on the boxes never finishes. | Code |
 | S3 | `/setup` can show a live view from the box's camera, over Bluetooth only, so it also works with no wifi. It is for aiming the camera. The box films only after the user has started it, and stops when the user stops it, on disconnect, and after 5 minutes. A snapshot always goes first: the live view pauses while the box takes one. The live pictures are never stored or uploaded. | Owner (the feature), Code (the limits) |
 | S4 | `/setup` must keep working with old box code (see B1). A feature the connected box does not have is hidden. | Follows from B1 |
 
