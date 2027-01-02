@@ -49,3 +49,9 @@ test("appends BOX_ID when missing, normalizing a missing trailing newline", asyn
 
   expect(await fs.readFile(".env", "utf-8")).toBe("FOO=1\nBOX_ID=z\n");
 });
+
+test("trims a manual id and refuses line breaks", async () => {
+  expect(await regenerateBoxId(" my-box ")).toBe("my-box");
+  await expect(regenerateBoxId("a\nFOO=1")).rejects.toThrow("one line");
+  expect(await fs.readFile(".env", "utf-8")).toBe("BOX_ID=my-box\n");
+});
