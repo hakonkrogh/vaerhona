@@ -50,11 +50,11 @@ test("sets config correctly", () => {
     wifiSettings.toConfigContent([
       {
         ssid: "one",
-        psk: "two",
+        psk: "password-two",
       },
       {
         ssid: "three",
-        psk: "four",
+        psk: "password-four",
       },
     ])
   ).toEqual(`ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev
@@ -63,12 +63,12 @@ country=NO
 
 network={
   ssid="one"
-  psk="two"
+  psk="password-two"
 }
 
 network={
   ssid="three"
-  psk="four"
+  psk="password-four"
 }
 
 `);
@@ -101,27 +101,78 @@ test("returns an empty array when there are no networks", () => {
 
 test("round-trips parse(toConfigContent(x))", () => {
   const networks = [
-    { ssid: "one", psk: "two" },
-    { ssid: "three", psk: "four" },
+    { ssid: "one", psk: "password-two" },
+    { ssid: "three", psk: "password-four" },
   ];
   expect(
     wifiSettings.parseConfigContent(wifiSettings.toConfigContent(networks))
   ).toEqual(networks);
 });
 
-test("drops entries whose ssid/psk contain unsafe characters", () => {
-  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+test("reads a hashed password, and ignores the commented plain one", () => {
+  const hash = "59e0d07fa4c7741797a4e394f38a5c321e3bed51d54ad5fcbd3f84bc7415d73d";
+  const networks = [{ ssid: "Hytta", psk: hash }];
 
-  const content = wifiSettings.toConfigContent([
-    { ssid: 'evil"\nnetwork={', psk: "x" },
-    { ssid: "safe", psk: "good" },
-  ]);
+  expect(
+    wifiSettings.parseConfigContent(`network={
+  ssid="Hytta"
+  #psk="plain-password"
+  psk=${hash}
+}`)
+  ).toEqual(networks);
+  expect(wifiSettings.toConfigContent(networks)).toContain(`psk=${hash}\n`);
+});
 
-  expect(content).not.toContain("evil");
-  expect(content).toContain('ssid="safe"');
-  expect(wifiSettings.parseConfigContent(content)).toEqual([
-    { ssid: "safe", psk: "good" },
-  ]);
+test("keeps a } in a name and password", () => {
+  const networks = [{ ssid: "a}b", psk: "abc}defgh" }];
 
-  warn.mockRestore();
+  expect(
+    wifiSettings.parseConfigContent(wifiSettings.toConfigContent(networks))
+  ).toEqual(networks);
+});
+
+test("writes an open network without a psk", () => {
+  const content = wifiSettings.toConfigContent([{ ssid: "open", psk: "" }]);
+
+  expect(content).toContain("key_mgmt=NONE");
+  expect(content).not.toContain("psk=");
+});
+
+test("keeps the other settings of a network that is not changed", () => {
+  const existing = `network={
+  ssid="hidden"
+  scan_ssid=1
+  psk="password1"
+}
+`;
+  const unchanged = [{ ssid: "hidden", psk: "password1" }];
+  const changed = [{ ssid: "hidden", psk: "password2" }];
+
+  expect(wifiSettings.toConfigContent(unchanged, existing)).toContain(existing);
+  expect(wifiSettings.toConfigContent(changed, existing)).not.toContain(
+    "scan_ssid"
+  );
+});
+
+test("repairs an empty psk written by an older version", () => {
+  const content = wifiSettings.toConfigContent(
+    [{ ssid: "open", psk: "" }],
+    'network={\n  ssid="open"\n  psk=""\n}\n'
+  );
+
+  expect(content).not.toContain("psk=");
+});
+
+test.each([
+  ["no networks", []],
+  ["missing data", [undefined]],
+  ["an empty name", [{ ssid: "", psk: "password1" }]],
+  ["a name over 32 bytes", [{ ssid: "ø".repeat(17), psk: "password1" }]],
+  ["a short password", [{ ssid: "a", psk: "short" }]],
+  ["a long password", [{ ssid: "a", psk: "x".repeat(64) }]],
+  ["a quote", [{ ssid: 'evil"', psk: "password1" }]],
+  ["a line break", [{ ssid: "a", psk: "password1\n}" }]],
+  ["one bad of two", [{ ssid: "a", psk: "password1" }, { ssid: "b", psk: "x" }]],
+])("refuses %s", (_, config) => {
+  expect(() => wifiSettings.toConfigContent(config)).toThrow("Invalid wifi");
 });

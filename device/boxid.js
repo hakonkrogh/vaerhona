@@ -5,7 +5,10 @@ const ENV_PATH = "./.env";
 
 // Persist BOX_ID without destroying any other variables already in .env.
 export async function regenerateBoxId(manualId) {
-  const BOX_ID = manualId || uuidv4();
+  const BOX_ID = manualId?.trim() || uuidv4();
+  if (/[\n\r]/.test(BOX_ID)) {
+    throw new Error("A box id must be one line");
+  }
   const line = `BOX_ID=${BOX_ID}`;
 
   let existing = "";

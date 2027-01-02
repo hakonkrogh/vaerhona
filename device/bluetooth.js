@@ -8,7 +8,6 @@ import {
   reboot,
   shutdown,
   firmwareUpdate,
-  osUpdate,
   bashCmd,
 } from "./utils.js";
 import { wifiSettings } from "./wifi.js";
@@ -16,7 +15,7 @@ import { wifiSettings } from "./wifi.js";
 // NOTE: trust model — this BLE control surface is intentionally
 // UNAUTHENTICATED. The box is provisioned in a physically trusted setup
 // phase, and short-range BLE proximity is treated as the trust boundary.
-// Anyone able to connect can set wifi, reboot, and trigger firmware/OS
+// Anyone able to connect can set wifi, reboot, and trigger firmware
 // updates. This is a known, accepted tradeoff for this device (see also the
 // world-writable wifi config in wifi.js). Do not expose this service beyond
 // short-range provisioning use.
@@ -30,7 +29,7 @@ const tx = new TextDecoder("utf-8");
 // connectivity rather than a value frozen at boot.
 async function checkOnlineStatus() {
   try {
-    const response = await fetch("https://google.com");
+    const response = await fetch("https://google.com", { timeout: 10_000 });
     return response.ok;
   } catch (e) {
     return false;
@@ -119,7 +118,7 @@ export function bleInit() {
                     return;
                   }
 
-                  console.log("about to send message", message[0]);
+                  console.log("about to send message", message[0].action);
                   updateValueCallback(payload);
                 }
               }, 1000);
@@ -183,10 +182,9 @@ export function bleInit() {
               try {
                 console.log("incoming write request");
 
-                const dataAsString = tx.decode(this.value);
-                console.log(dataAsString);
-
-                const json = JSON.parse(dataAsString);
+                const json = JSON.parse(tx.decode(this.value));
+                // Only the action, since the data can hold wifi passwords.
+                console.log("action:", json.action);
                 switch (json.action) {
                   case "set-wifi": {
                     wifiSettings.set(json.data);
@@ -198,10 +196,6 @@ export function bleInit() {
                   }
                   case "firmware-update": {
                     firmwareUpdate();
-                    break;
-                  }
-                  case "os-update": {
-                    osUpdate();
                     break;
                   }
                   case "reboot": {
@@ -217,7 +211,8 @@ export function bleInit() {
                     break;
                   }
                   case "regenerate-boxid": {
-                    await regenerateBoxId(json.data);
+                    // The setup page sent the id as `id` until 2027.
+                    await regenerateBoxId(json.data ?? json.id);
                     reboot();
                     break;
                   }
